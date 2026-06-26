@@ -1,0 +1,3 @@
+gitlab_url,github_repo_name,teams
+https://gitlab.com/altacrest/api-v5.git,api-v5-backend,"product-owners:pull, backend-devs:push"
+https://gitlab.com/altacrest/app-ios.git,app-ios,"qa-team:pull, frontend-devs:push"

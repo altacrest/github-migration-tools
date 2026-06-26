@@ -1,0 +1,5 @@
+email,role,teams
+juan.po@altacrest.com,direct_member,"123456,789012"
+maria.qa@altacrest.com,direct_member,123456
+pedro.admin@altacrest.com,admin,
+carlos.dev@altacrest.com,,888999

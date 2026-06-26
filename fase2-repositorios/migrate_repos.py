@@ -1,0 +1,126 @@
+import csv
+import subprocess
+import json
+import sys
+import argparse
+import os
+import shutil
+
+# Configuración de la Organización en GitHub
+GITHUB_ORG = "altacrest" 
+
+def run_command(cmd, cwd=None):
+    """Ejecuta un comando en la terminal y maneja errores."""
+    print(f"Ejecutando: {' '.join(cmd)}")
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, check=True, cwd=cwd)
+        return result.stdout.strip()
+    except subprocess.CalledProcessError as e:
+        print(f"❌ Error ejecutando comando:")
+        print(e.stderr)
+        return None
+
+def create_github_repo(repo_name):
+    """Crea un repositorio privado en GitHub."""
+    print(f"\n--- Creando repositorio {repo_name} en GitHub ---")
+    cmd = [
+        "gh", "repo", "create", f"{GITHUB_ORG}/{repo_name}",
+        "--private",
+        "--description", f"Migrated from GitLab"
+    ]
+    # Si el repo ya existe, gh CLI fallará, lo cual podemos ignorar o manejar
+    output = run_command(cmd)
+    if output is not None:
+        print(f"✅ Repositorio {repo_name} creado exitosamente.")
+    else:
+        print(f"⚠️ El repositorio {repo_name} podría ya existir, continuando de todos modos...")
+
+def assign_team_to_repo(repo_name, team_slug, permission):
+    """Asigna un Team a un repositorio en GitHub usando la API."""
+    print(f"Asignando equipo '{team_slug}' al repo '{repo_name}' (Permiso: {permission})...")
+    cmd = [
+        "gh", "api",
+        "--method", "PUT",
+        "-H", "Accept: application/vnd.github+json",
+        f"/orgs/{GITHUB_ORG}/teams/{team_slug}/repos/{GITHUB_ORG}/{repo_name}",
+        "-f", f"permission={permission}"
+    ]
+    output = run_command(cmd)
+    if output is not None:
+        print(f"✅ Equipo '{team_slug}' asignado con éxito.")
+
+def process_teams(repo_name, teams_str):
+    """Procesa el string de equipos del CSV y los asigna.
+    Formato esperado: 'equipo1:push, equipo2:pull'
+    """
+    if not teams_str:
+        return
+        
+    teams = [t.strip() for t in teams_str.split(',') if t.strip()]
+    for team_entry in teams:
+        parts = team_entry.split(':')
+        team_slug = parts[0].strip()
+        permission = parts[1].strip() if len(parts) > 1 else "pull"
+        assign_team_to_repo(repo_name, team_slug, permission)
+
+def migrate_repo(gitlab_url, github_repo_name, teams_str):
+    """Clona desde GitLab y empuja a GitHub (Mirror)."""
+    temp_dir = f"{github_repo_name}.git"
+    
+    # 1. Crear el repo en GitHub primero
+    create_github_repo(github_repo_name)
+    
+    # 2. Clonar como mirror desde GitLab
+    print(f"\n--- Clonando {gitlab_url} (Mirror) ---")
+    if os.path.exists(temp_dir):
+        print(f"Limpiando directorio temporal anterior {temp_dir}...")
+        shutil.rmtree(temp_dir)
+        
+    clone_cmd = ["git", "clone", "--mirror", gitlab_url]
+    if run_command(clone_cmd) is None:
+        print(f"❌ Abortando migración para {github_repo_name} por fallo en la clonación.")
+        return
+
+    # 3. Hacer push mirror a GitHub
+    print(f"\n--- Empujando a GitHub {GITHUB_ORG}/{github_repo_name} (Mirror) ---")
+    github_url = f"https://github.com/{GITHUB_ORG}/{github_repo_name}.git"
+    push_cmd = ["git", "push", "--mirror", github_url]
+    if run_command(push_cmd, cwd=temp_dir) is None:
+        print(f"❌ Fallo al hacer push a GitHub para {github_repo_name}.")
+    else:
+        print(f"✅ Código migrado exitosamente a {github_repo_name}.")
+        
+    # 4. Asignar Teams
+    print(f"\n--- Asignando Teams a {github_repo_name} ---")
+    process_teams(github_repo_name, teams_str)
+
+    # 5. Limpieza local
+    print(f"Limpiando carpeta temporal {temp_dir}...")
+    shutil.rmtree(temp_dir)
+    print(f"🎉 Migración de {github_repo_name} completada.\n")
+
+def main():
+    parser = argparse.ArgumentParser(description="Migración masiva GitLab a GitHub con asignación de Teams.")
+    parser.add_argument("csv_file", help="Ruta al archivo CSV con los repositorios")
+    args = parser.parse_args()
+
+    try:
+        with open(args.csv_file, mode='r', encoding='utf-8') as file:
+            reader = csv.DictReader(file)
+            
+            for row in reader:
+                gitlab_url = row.get('gitlab_url', '').strip()
+                github_repo_name = row.get('github_repo_name', '').strip()
+                teams_str = row.get('teams', '').strip()
+
+                if not gitlab_url or not github_repo_name:
+                    print(f"⚠️ Saltando fila incompleta: {row}")
+                    continue
+                
+                migrate_repo(gitlab_url, github_repo_name, teams_str)
+                
+    except FileNotFoundError:
+        print(f"Error: No se encontró el archivo '{args.csv_file}'")
+
+if __name__ == "__main__":
+    main()
