@@ -8,6 +8,7 @@ import shutil
 import getpass
 # Configuración de la Organización en GitHub
 GITHUB_ORG = "altacrest" 
+REPORT_FILE = "large_files_removed_report.txt"
 
 def get_gitlab_token():
     token = os.environ.get("GITLAB_TOKEN")
@@ -33,6 +34,38 @@ def check_dependencies():
         print("❌ Error: 'git-filter-repo' no está instalado.")
         print("Por favor instálalo ejecutando: brew install git-filter-repo")
         sys.exit(1)
+
+def identify_large_files(temp_dir, github_repo_name):
+    """Busca archivos mayores a 50MB en el historial y los guarda en un reporte."""
+    cmd_rev_list = ["git", "rev-list", "--objects", "--all"]
+    proc1 = subprocess.Popen(cmd_rev_list, stdout=subprocess.PIPE, cwd=temp_dir)
+    
+    cmd_cat_file = ["git", "cat-file", "--batch-check=%(objecttype) %(objectname) %(objectsize) %(rest)"]
+    proc2 = subprocess.Popen(cmd_cat_file, stdin=proc1.stdout, stdout=subprocess.PIPE, text=True, cwd=temp_dir)
+    proc1.stdout.close()
+    
+    output, _ = proc2.communicate()
+    
+    large_files = set()
+    limit = 50 * 1024 * 1024 # 50 MB
+    for line in output.splitlines():
+        if line.startswith("blob"):
+            parts = line.split(maxsplit=3)
+            if len(parts) >= 4:
+                try:
+                    size = int(parts[2])
+                    path = parts[3]
+                    if size > limit:
+                        large_files.add(f"{path} ({size / 1024 / 1024:.2f} MB)")
+                except ValueError:
+                    pass
+    
+    if large_files:
+        with open(REPORT_FILE, "a", encoding="utf-8") as f:
+            f.write(f"\n--- Repositorio: {github_repo_name} ---\n")
+            for lf in sorted(large_files):
+                f.write(f"- {lf}\n")
+        print(f"⚠️ Se documentaron {len(large_files)} archivos >50MB en {REPORT_FILE}")
 
 def create_github_repo(repo_name):
     """Crea un repositorio privado en GitHub."""
@@ -102,6 +135,10 @@ def migrate_repo(gitlab_url, github_repo_name, teams_str, token):
 
     # 2.5 Limpiar archivos gigantes
     print(f"\n--- Limpiando archivos gigantes (>50MB) del historial de {github_repo_name} ---")
+    
+    # Reportar antes de borrar
+    identify_large_files(temp_dir, github_repo_name)
+    
     # git-filter-repo elimina remotos y reescribe el historial limpiando basura
     filter_cmd = ["git", "filter-repo", "--strip-blobs-bigger-than", "50M"]
     if run_command(filter_cmd, cwd=temp_dir) is None:
