@@ -159,6 +159,11 @@ def migrate_repo(gitlab_url, github_repo_name, teams_str, token):
         print(f"❌ Abortando migración para {github_repo_name} por fallo en la clonación.")
         return
 
+    # Extraer la rama por defecto original (master, main, develop, etc.)
+    default_branch = run_command(["git", "symbolic-ref", "--short", "HEAD"], cwd=temp_dir)
+    if default_branch:
+        print(f"📌 Rama por defecto detectada en GitLab: {default_branch}")
+
     # 2.5 Limpiar archivos gigantes
     print(f"\n--- Limpiando archivos gigantes (>50MB) del historial de {github_repo_name} ---")
     
@@ -181,6 +186,19 @@ def migrate_repo(gitlab_url, github_repo_name, teams_str, token):
         print(f"❌ Fallo al hacer push a GitHub para {github_repo_name}.")
     else:
         print(f"✅ Código migrado exitosamente a {github_repo_name}.")
+        
+        # 3.5 Restaurar rama por defecto
+        if default_branch:
+            print(f"\n--- Configurando '{default_branch}' como rama por defecto en GitHub ---")
+            patch_cmd = [
+                "gh", "api",
+                "--method", "PATCH",
+                "-H", "Accept: application/vnd.github+json",
+                f"/repos/{GITHUB_ORG}/{github_repo_name}",
+                "-f", f"default_branch={default_branch}"
+            ]
+            if run_command(patch_cmd) is not None:
+                print(f"✅ Rama por defecto actualizada a {default_branch}.")
         
     # 4. Asignar Teams
     print(f"\n--- Asignando Teams a {github_repo_name} ---")
