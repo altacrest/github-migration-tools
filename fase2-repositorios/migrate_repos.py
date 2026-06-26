@@ -5,9 +5,16 @@ import sys
 import argparse
 import os
 import shutil
-
+import getpass
 # Configuración de la Organización en GitHub
 GITHUB_ORG = "altacrest" 
+
+def get_gitlab_token():
+    token = os.environ.get("GITLAB_TOKEN")
+    if not token:
+        print("⚠️ No se encontró la variable de entorno GITLAB_TOKEN.")
+        token = getpass.getpass("Por favor, pega tu GitLab Personal Access Token para clonar sin prompts: ")
+    return token.strip()
 
 def run_command(cmd, cwd=None):
     """Ejecuta un comando en la terminal y maneja errores."""
@@ -63,7 +70,7 @@ def process_teams(repo_name, teams_str):
         permission = parts[1].strip() if len(parts) > 1 else "pull"
         assign_team_to_repo(repo_name, team_slug, permission)
 
-def migrate_repo(gitlab_url, github_repo_name, teams_str):
+def migrate_repo(gitlab_url, github_repo_name, teams_str, token):
     """Clona desde GitLab y empuja a GitHub (Mirror)."""
     temp_dir = f"{github_repo_name}.git"
     
@@ -76,7 +83,12 @@ def migrate_repo(gitlab_url, github_repo_name, teams_str):
         print(f"Limpiando directorio temporal anterior {temp_dir}...")
         shutil.rmtree(temp_dir)
         
-    clone_cmd = ["git", "clone", "--mirror", gitlab_url]
+    if gitlab_url.startswith("https://") and "oauth2:" not in gitlab_url:
+        auth_url = gitlab_url.replace("https://", f"https://oauth2:{token}@")
+    else:
+        auth_url = gitlab_url
+        
+    clone_cmd = ["git", "clone", "--mirror", auth_url]
     if run_command(clone_cmd) is None:
         print(f"❌ Abortando migración para {github_repo_name} por fallo en la clonación.")
         return
@@ -104,6 +116,8 @@ def main():
     parser.add_argument("csv_file", help="Ruta al archivo CSV con los repositorios")
     args = parser.parse_args()
 
+    token = get_gitlab_token()
+
     try:
         with open(args.csv_file, mode='r', encoding='utf-8') as file:
             reader = csv.DictReader(file)
@@ -117,7 +131,7 @@ def main():
                     print(f"⚠️ Saltando fila incompleta: {row}")
                     continue
                 
-                migrate_repo(gitlab_url, github_repo_name, teams_str)
+                migrate_repo(gitlab_url, github_repo_name, teams_str, token)
                 
     except FileNotFoundError:
         print(f"Error: No se encontró el archivo '{args.csv_file}'")
