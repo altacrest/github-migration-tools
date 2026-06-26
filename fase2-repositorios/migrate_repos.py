@@ -88,7 +88,7 @@ def migrate_repo(gitlab_url, github_repo_name, teams_str, token):
     else:
         auth_url = gitlab_url
         
-    clone_cmd = ["git", "clone", "--mirror", auth_url]
+    clone_cmd = ["git", "clone", "--mirror", auth_url, temp_dir]
     if run_command(clone_cmd) is None:
         print(f"❌ Abortando migración para {github_repo_name} por fallo en la clonación.")
         return
@@ -118,23 +118,23 @@ def main():
 
     token = get_gitlab_token()
 
-    try:
-        with open(args.csv_file, mode='r', encoding='utf-8') as file:
-            reader = csv.DictReader(file)
-            
-            for row in reader:
-                gitlab_url = row.get('gitlab_url', '').strip()
-                github_repo_name = row.get('github_repo_name', '').strip()
-                teams_str = row.get('teams', '').strip()
-
-                if not gitlab_url or not github_repo_name:
-                    print(f"⚠️ Saltando fila incompleta: {row}")
-                    continue
-                
-                migrate_repo(gitlab_url, github_repo_name, teams_str, token)
-                
-    except FileNotFoundError:
+    if not os.path.isfile(args.csv_file):
         print(f"Error: No se encontró el archivo '{args.csv_file}'")
+        return
+
+    with open(args.csv_file, mode='r', encoding='utf-8') as file:
+        reader = csv.DictReader(file)
+        
+        for row in reader:
+            gitlab_url = row.get('gitlab_url', '').strip()
+            github_repo_name = row.get('github_repo_name', '').strip()
+            teams_str = row.get('teams', '').strip()
+
+            if not gitlab_url or not github_repo_name:
+                print(f"⚠️ Saltando fila incompleta: {row}")
+                continue
+            
+            migrate_repo(gitlab_url, github_repo_name, teams_str, token)
 
 if __name__ == "__main__":
     main()
