@@ -67,6 +67,32 @@ def identify_large_files(temp_dir, github_repo_name):
                 f.write(f"- {lf}\n")
         print(f"⚠️ Se documentaron {len(large_files)} archivos >50MB en {REPORT_FILE}")
 
+def fix_case_insensitive_refs(temp_dir):
+    """Detecta y renombra ramas/tags que solo difieren en mayúsculas/minúsculas (ej. UOM_pick vs uom_pick).
+    Esto es necesario porque macOS no distingue mayúsculas en el disco y git-filter-repo crashea."""
+    cmd = ["git", "for-each-ref", "--format=%(refname)"]
+    output = run_command(cmd, cwd=temp_dir)
+    if not output:
+        return
+        
+    refs = output.splitlines()
+    seen_lower = {}
+    for ref in refs:
+        ref_lower = ref.lower()
+        if ref_lower in seen_lower:
+            clash_ref = ref
+            original_ref = seen_lower[ref_lower]
+            print(f"⚠️ Conflicto de mayúsculas detectado en Git: '{original_ref}' choca con '{clash_ref}'.")
+            
+            # Renombramos la referencia conflictiva
+            new_ref_name = clash_ref + "_renombrado_por_conflicto_mac"
+            print(f"Renombrando '{clash_ref}' a '{new_ref_name}'...")
+            
+            run_command(["git", "update-ref", new_ref_name, clash_ref], cwd=temp_dir)
+            run_command(["git", "update-ref", "-d", clash_ref], cwd=temp_dir)
+        else:
+            seen_lower[ref_lower] = ref
+
 def create_github_repo(repo_name):
     """Crea un repositorio privado en GitHub."""
     print(f"\n--- Creando repositorio {repo_name} en GitHub ---")
@@ -138,6 +164,9 @@ def migrate_repo(gitlab_url, github_repo_name, teams_str, token):
     
     # Reportar antes de borrar
     identify_large_files(temp_dir, github_repo_name)
+    
+    # Arreglar problema de macOS con ramas de igual nombre pero distinta mayúscula
+    fix_case_insensitive_refs(temp_dir)
     
     # git-filter-repo elimina remotos y reescribe el historial limpiando basura
     filter_cmd = ["git", "filter-repo", "--strip-blobs-bigger-than", "50M"]
