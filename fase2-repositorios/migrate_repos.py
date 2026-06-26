@@ -27,6 +27,13 @@ def run_command(cmd, cwd=None):
         print(e.stderr)
         return None
 
+def check_dependencies():
+    """Verifica que las herramientas necesarias estén instaladas."""
+    if shutil.which("git-filter-repo") is None:
+        print("❌ Error: 'git-filter-repo' no está instalado.")
+        print("Por favor instálalo ejecutando: brew install git-filter-repo")
+        sys.exit(1)
+
 def create_github_repo(repo_name):
     """Crea un repositorio privado en GitHub."""
     print(f"\n--- Creando repositorio {repo_name} en GitHub ---")
@@ -93,6 +100,13 @@ def migrate_repo(gitlab_url, github_repo_name, teams_str, token):
         print(f"❌ Abortando migración para {github_repo_name} por fallo en la clonación.")
         return
 
+    # 2.5 Limpiar archivos gigantes
+    print(f"\n--- Limpiando archivos gigantes (>50MB) del historial de {github_repo_name} ---")
+    # git-filter-repo elimina remotos y reescribe el historial limpiando basura
+    filter_cmd = ["git", "filter-repo", "--strip-blobs-bigger-than", "50M"]
+    if run_command(filter_cmd, cwd=temp_dir) is None:
+        print(f"⚠️ Advertencia: No se pudo ejecutar git filter-repo o no hubo nada que limpiar.")
+
     # 3. Hacer push mirror a GitHub
     print(f"\n--- Empujando a GitHub {GITHUB_ORG}/{github_repo_name} (Mirror) ---")
     github_url = f"https://github.com/{GITHUB_ORG}/{github_repo_name}.git"
@@ -112,6 +126,8 @@ def migrate_repo(gitlab_url, github_repo_name, teams_str, token):
     print(f"🎉 Migración de {github_repo_name} completada.\n")
 
 def main():
+    check_dependencies()
+    
     parser = argparse.ArgumentParser(description="Migración masiva GitLab a GitHub con asignación de Teams.")
     parser.add_argument("csv_file", help="Ruta al archivo CSV con los repositorios")
     args = parser.parse_args()
