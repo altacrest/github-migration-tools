@@ -9,6 +9,98 @@ import sys
 GITLAB_API_URL = "https://gitlab.com/api/v4"
 GITHUB_ORG = "altacrest"
 
+REPO_MAPPING = {
+    "altacrest/ai-toolkit": "ai_toolkit",
+    "altacrest/clarity-backend-gpu": "ai_clarity_backend_gpu",
+    "altacrest/dcs_backend": "ai_dcs_backend",
+    "altacrest/dcs_carousel": "ai_dcs_carousel",
+    "altacrest/dcs_client": "ai_dcs_client",
+    "altacrest/flowpilot": "ai_flowpilot",
+    "altacrest/ionmind": "ai_ionmind",
+    "altacrest/productmind": "ai_productmind",
+    "altacrest/sandbox-ionmind": "ai_sandbox_ionmind",
+    "altacrest/shopguide": "ai_shopguide",
+    "altacrest/shopguide-backend": "ai_shopguide_backend",
+    "altacrest/swaggermind": "ai_swaggermind",
+    "altacrest/forecast": "data_forecast",
+    "altacrest/forecasting-arch": "data_forecasting_arch",
+    "altacrest/devops-scripts": "devops_scripts",
+    "altacrest/GitOps": "devops_gitops",
+    "howardr/cdn_netlify": "devops_cdn_netlify",
+    "altacrest/edge-backend": "edge_backend",
+    "altacrest/edge/binlogic": "edge_binlogic",
+    "altacrest/edge/edge-frontend": "edge_edge_frontend",
+    "altacrest/engine": "edge_engine",
+    "altacrest/engine-backend": "edge_engine_backend",
+    "altacrest/engine.backend": "edge_engine.backend",
+    "altacrest/exos2": "edge_exos2",
+    "altacrest/mobile_apps/endzone": "edge_mobile_apps_endzone",
+    "altacrest/mobile_apps/exos": "edge_mobile_apps_exos",
+    "altacrest/mobile_apps/pix": "edge_mobile_apps_pix",
+    "altacrest/prototypes/binlogic": "edge_prototypes_binlogic",
+    "altacrest/prototypes/edge": "edge_prototypes_edge",
+    "altacrest/prototypes/endzone": "edge_prototypes_endzone",
+    "altacrest/prototypes/shelfter": "edge_prototypes_shelfter",
+    "altacrest/integrations/integrations": "integrations_integrations",
+    "altacrest/integrations/routing": "integrations_routing",
+    "altacrest/flow_binaries": "ion_flow_binaries",
+    "altacrest/gateway-ion": "ion_gateway_ion",
+    "altacrest/integrations/gateway": "ion_gateway",
+    "altacrest/integrations/webcomponents-flow": "ion_webcomponents_flow",
+    "altacrest/ion-dev-documentation": "ion_dev_documentation",
+    "altacrest/ionflow-docs": "ionflow_docs",
+    "altacrest/ionflow/ai_assets": "ionflow_ai_assets",
+    "altacrest/ionflow/ionflow-landing": "ionflow_ionflow_landing",
+    "altacrest/ionflow/template-maker": "ionflow_template_maker",
+    "altacrest/pdfme": "ion_pdfme",
+    "altacrest/templates": "ion_templates",
+    "altacrest/marketing/atronova": "marketing_atronova",
+    "altacrest/marketing/endzonemkt": "marketing_endzonemkt",
+    "altacrest/marketing/novacrest-sites": "marketing_novacrest_sites",
+    "altacrest/marketing/pics": "marketing_pics",
+    "altacrest/integrations/omni-cli": "omnio_cli",
+    "altacrest/k8s-omnio": "k8s_omnio",
+    "altacrest/omnio/api-docs": "omnio_api_docs",
+    "altacrest/omnio/api-docs-omnio": "omnio_api_docs_omnio",
+    "altacrest/omnio/code_review": "omnio_code_review",
+    "altacrest/omnio/condor": "omnio_condor",
+    "altacrest/omnio/condor-server-exporter": "omnio_condor_server_exporter",
+    "altacrest/omnio/flows": "omnio_flows",
+    "altacrest/omnio/omnio": "omnio_omnio",
+    "altacrest/omnio/omniorders-docs": "omnio_omniorders_docs",
+    "altacrest/omnio/omniov2": "omnio_omniov2",
+    "altacrest/omnio/omniovende/admin-panel": "omniovende_admin_panel",
+    "altacrest/omnio/omniovende/backend": "omniovende_backend",
+    "altacrest/omnio/omniovende/storefront": "omniovende_storefront",
+    "altacrest/omnio/omniovende/vendor-panel": "omniovende_vendor_panel",
+    "altacrest/omnio/omnitest": "omnio_omnitest",
+    "altacrest/integrations/api-mock-server": "qa_api_mock_server",
+    "altacrest/integrations/assertly": "qa_assertly",
+    "altacrest/integrations/assertly-frontend": "qa_assertly_frontend",
+    "altacrest/integrations/bot-test": "qa_bot_test",
+    "altacrest/integrations/deploy-app-core": "shipedge_deploy_app_core",
+    "altacrest/integrations/robo-deploy": "shipedge_robo_deploy",
+    "altacrest/integrations/sleekplan-sso": "shipedge_sleekplan_sso",
+    "altacrest/mobile_apps/pro": "shipedge_mobile_pro",
+    "altacrest/shipedge-sed": "shipedge_sed",
+    "altacrest/shipedge-subscriptions": "shipedge_subscriptions",
+    "altacrest/shipedge.central": "shipedge.central",
+    "altacrest/shipedge.core": "shipedge.core",
+    "altacrest/Shipedge.Core.Compose": "shipedge.core.compose",
+    "altacrest/shipedge.documentation": "shipedge.documentation",
+    "altacrest/shipedge.documentation.mobile": "shipedge.documentation.mobile",
+    "altacrest/shipedge.documentation.oms": "shipedge.documentation.oms",
+    "altacrest/shipedge.manage": "shipedge.manage",
+    "altacrest/shipedge.manufacture": "shipedge.manufacture",
+    "altacrest/shipedge.node": "shipedge.node",
+    "servers-ansible/deploy-app-core": "shipedge_deploy_app_core",
+    "altacrest/cubing": "xenvio_cubing",
+    "altacrest/x5": "x5",
+    "altacrest/x5.angular": "x5.angular",
+    "altacrest/x5.xenvio": "x5.xenvio",
+    "altacrest/xenvio.docs": "xenvio_docs",
+}
+
 def get_gitlab_token():
     token = os.environ.get("GITLAB_TOKEN")
     if not token:
@@ -54,10 +146,12 @@ def migrate_mr(mr):
         print(f"⚠️ No se pudo determinar el repositorio para el MR: {title}")
         return
 
-    # Extraemos el nombre del repositorio
-    # Ejemplo: altacrest/grupo/mi-repo!123 -> mi-repo
+    # Extraemos el nombre del repositorio usando el mapeo oficial
     repo_path = ref.split('!')[0]
-    repo_name = repo_path.split('/')[-1]
+    repo_name = REPO_MAPPING.get(repo_path)
+    if not repo_name:
+        print(f"⚠️ No se encontró mapeo para el repositorio de GitLab: {repo_path}")
+        return
 
     print(f"\n--- Migrando MR: '{title}' en repositorio '{repo_name}' ---")
     
@@ -121,11 +215,15 @@ def main():
         
     print(f"¡Se encontraron {len(mrs)} Merge Requests abiertos creados por ti!")
     
-    # Agrupar MRs por repositorio para hacérselo más fácil al usuario
+    # Agrupar MRs por repositorio de GitHub usando el mapeo
     mrs_por_repo = {}
     for mr in mrs:
         ref = mr.get('references', {}).get('full', '')
-        repo_name = ref.split('!')[0].split('/')[-1] if ref else 'desconocido'
+        if not ref:
+            continue
+        repo_path = ref.split('!')[0]
+        repo_name = REPO_MAPPING.get(repo_path, 'desconocido')
+        
         if repo_name not in mrs_por_repo:
             mrs_por_repo[repo_name] = []
         mrs_por_repo[repo_name].append(mr)
@@ -135,8 +233,15 @@ def main():
         print(f" - {repo}: {len(lista)} MR(s)")
 
     print("\nATENCIÓN: Debes ejecutar este script ESTANDO DENTRO de la carpeta clonada del repositorio en GitHub correspondiente.")
-    repo_actual = os.path.basename(os.getcwd())
-    print(f"Directorio actual: {repo_actual}")
+    # Obtener el nombre del repositorio de GitHub desde la URL del remote
+    remote_out = run_command(["git", "remote", "get-url", "origin"])
+    if not remote_out or "github.com" not in remote_out:
+        print("❌ Error: No se pudo determinar el repositorio de GitHub desde el comando 'git remote get-url origin'. ¿Estás en la carpeta correcta y conectada a GitHub?")
+        return
+        
+    # Extraer nombre del repo de la URL (ej. git@github.com:altacrest/mobile_apps_pro.git -> mobile_apps_pro)
+    repo_actual = remote_out.split('/')[-1].replace('.git', '').strip()
+    print(f"Repositorio detectado (GitHub): {repo_actual}")
     
     if repo_actual in mrs_por_repo:
         mrs_a_procesar = mrs_por_repo[repo_actual]
