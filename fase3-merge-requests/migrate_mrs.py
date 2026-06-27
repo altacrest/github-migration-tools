@@ -18,7 +18,7 @@ def get_gitlab_token():
 
 def run_command(cmd, cwd=None):
     try:
-        result = subprocess.run(cmd, capture_output=True, text=True, check=True, cwd=cwd)
+        result = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, check=True, cwd=cwd)
         return result.stdout.strip()
     except subprocess.CalledProcessError as e:
         # Ignore errors if branch already exists or PR already exists

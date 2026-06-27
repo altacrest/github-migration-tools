@@ -21,7 +21,7 @@ def run_command(cmd, cwd=None):
     """Ejecuta un comando en la terminal y maneja errores."""
     print(f"Ejecutando: {' '.join(cmd)}")
     try:
-        result = subprocess.run(cmd, capture_output=True, text=True, check=True, cwd=cwd)
+        result = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, check=True, cwd=cwd)
         return result.stdout.strip()
     except subprocess.CalledProcessError as e:
         print(f"❌ Error ejecutando comando:")
@@ -41,7 +41,7 @@ def identify_large_files(temp_dir, github_repo_name):
     proc1 = subprocess.Popen(cmd_rev_list, stdout=subprocess.PIPE, cwd=temp_dir)
     
     cmd_cat_file = ["git", "cat-file", "--batch-check=%(objecttype) %(objectname) %(objectsize) %(rest)"]
-    proc2 = subprocess.Popen(cmd_cat_file, stdin=proc1.stdout, stdout=subprocess.PIPE, text=True, cwd=temp_dir)
+    proc2 = subprocess.Popen(cmd_cat_file, stdin=proc1.stdout, stdout=subprocess.PIPE, universal_newlines=True, cwd=temp_dir)
     proc1.stdout.close()
     
     output, _ = proc2.communicate()

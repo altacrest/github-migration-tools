@@ -30,7 +30,7 @@ def invite_user(email, role, team_ids_str):
     
     try:
         # Ejecutar el comando de GitHub CLI
-        result = subprocess.run(cmd, capture_output=True, text=True, check=True)
+        result = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, check=True)
         response = json.loads(result.stdout)
         print(f"✅ Éxito: Invitación enviada a {email}. ID de Invitación: {response.get('id')}")
     except subprocess.CalledProcessError as e:
